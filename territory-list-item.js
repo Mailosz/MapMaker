@@ -70,13 +70,6 @@ class TerritoryListItem extends OxCustomElementBase {
         this.label.textContent = this.customAttributes.label();
         this.shadowRoot.appendChild(this.label);
 
-        this.deleteButton = document.createElement('button');
-        this.deleteButton.textContent = 'Usuń';
-        this.deleteButton.onclick = (event) => {
-            event.stopPropagation();
-            this.dispatchEvent(new CustomEvent('delete', { detail: {} }));
-        };
-
         this.cardButton = document.createElement('button');
         this.cardButton.textContent = 'Edytuj kartę';
         this.cardButton.onclick = (event) => {
@@ -84,10 +77,35 @@ class TerritoryListItem extends OxCustomElementBase {
             this.dispatchEvent(new CustomEvent('card', { detail: {} }));
         };
 
+        this.deleteButton = document.createElement('button');
+        this.deleteButton.textContent = 'Usuń';
+        this.deleteButton.onclick = (event) => {
+            event.stopPropagation();
+            this.dispatchEvent(new CustomEvent('delete', { detail: {} }));
+        };
+
+        this.addPolygonButton = document.createElement('button');
+        this.addPolygonButton.textContent = 'Dodaj obszar';
+        this.addPolygonButton.onclick = (event) => {
+            event.stopPropagation();
+            this.dispatchEvent(new CustomEvent('add-polygon', { detail: {} }));
+        };
+
+        this.addMarkerButton = document.createElement('button');
+        this.addMarkerButton.textContent = 'Dodaj znacznik';
+        this.addMarkerButton.onclick = (event) => {
+            event.stopPropagation();
+            this.dispatchEvent(new CustomEvent('add-marker', { detail: {} }));
+        };
+
         this.moreMenu = document.createElement('div');
         this.moreMenu.popover = "auto";
         this.moreMenu.ondblclick = (event) => { event.stopPropagation(); };
         this.moreMenu.appendChild(this.cardButton);
+        this.moreMenu.appendChild(document.createElement('hr'));
+        this.moreMenu.appendChild(this.addPolygonButton);
+        this.moreMenu.appendChild(this.addMarkerButton);
+        this.moreMenu.appendChild(document.createElement('hr'));
         this.moreMenu.appendChild(this.deleteButton);
         this.moreMenu.classList.add('more-menu');
         this.shadowRoot.appendChild(this.moreMenu);

@@ -147,6 +147,19 @@ function createListElement(territory) {
     listElement.addEventListener('card', () => {
         openCardForTerritory(territory);
     });
+
+    listElement.addEventListener('add-polygon', () => {
+        if (editedTerritory && editedTerritory.id === territory.id) {
+            addPolygonToTerritory(territory);
+        }
+    });
+
+    listElement.addEventListener('add-marker', () => {
+        if (editedTerritory && editedTerritory.id === territory.id) {
+            addMarkerToTerritory(territory);
+        }
+    });
+
     
     listElement.draggable = true;
     const removeDragIndicator = (event) => {

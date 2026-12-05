@@ -1,6 +1,3 @@
-
-
-
 document.getElementById("map-container").addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 
 
@@ -81,6 +78,14 @@ function removeEditingMarkers() {
     editedTerritoryMarkers = [];
 }
 
+function getPolygonMarkers(polygonIndex) {
+    return editedTerritoryMarkers.filter(node => node.polygonIndex === polygonIndex);
+}
+
+function getPolygonMarkerIndex(node) {
+    return getPolygonMarkers(node.polygonIndex).findIndex(marker => marker === node);
+}
+
 function selectTerritoryForEditing(territoryData, polygonIndex = 0) {
     removeEditingMarkers();
 
@@ -95,9 +100,12 @@ function selectTerritoryForEditing(territoryData, polygonIndex = 0) {
         return;
     }
 
-    territoryData.coords[polygonIndex].forEach((point, index) => {
-        editedTerritoryMarkers.push(createNodeMarker(point, index, territoryData, polygonIndex));
-    });
+    for (let polygonIndex = 0; polygonIndex < territoryData.coords.length; polygonIndex++) {
+        territoryData.coords[polygonIndex].forEach((point, index) => {
+            editedTerritoryMarkers.push(createNodeMarker(point, index, territoryData, polygonIndex));
+        });
+    }
+
 
     territoryData.listElement.classList.add('selected');
 
@@ -130,7 +138,12 @@ function createNodeMarker(point, index, territoryData, polygonIndex) {
         .setLngLat(getHalfpointPosition(territoryData.coords[polygonIndex][index === 0 ? territoryData.coords[polygonIndex].length - 1 : index - 1], point))
         .addTo(map);
 
-    let nodeMarker = { marker: marker, halfpoint: halfpoint, index: index };
+    let nodeMarker = {
+        marker: marker,
+        halfpoint: halfpoint,
+        index: index,
+        polygonIndex: polygonIndex
+    };
 
     marker.on('drag', () => {
         nodeDrag(nodeMarker, territoryData, polygonIndex);
@@ -138,7 +151,7 @@ function createNodeMarker(point, index, territoryData, polygonIndex) {
 
     marker.getElement().addEventListener('dblclick', (event) => {
         event.stopPropagation();
-        nodeDblClick(nodeMarker.index, territoryData, polygonIndex);
+        nodeDblClick(nodeMarker, territoryData);
     });
 
     marker.getElement().addEventListener('click', (event) => {
@@ -162,7 +175,9 @@ function refreshTerritoryGeojson(territoryData) {
 
     territoryData.geojson.geometry = {
         "type": "MultiPolygon",
-        "coordinates": [territoryData.coords.map((polygon) => [...polygon, polygon[0]])]
+        "coordinates": territoryData.coords.map(polygon => [
+            [...polygon, polygon[0]]
+        ])
     }
 
     territoryData.geojson.properties.fillColor = territoryData.fill;
@@ -172,170 +187,41 @@ function refreshTerritoryGeojson(territoryData) {
 
 }
 
-function addNode(node, territoryData, polygonIndex) {
-    if (!editedTerritory) return;
-
-    let previousPoint = territoryData.coords[polygonIndex][node.index === 0 ? territoryData.coords[polygonIndex].length - 1 : node.index - 1];
-    let nextPoint = territoryData.coords[polygonIndex][node.index];
-    let point = getHalfpointPosition(previousPoint, nextPoint);
-
-    let halfpoint = new maplibregl.Marker({
-        draggable: true,
-        element: document.createElement('div'),
-        className: 'halfpoint-marker'
-    })
-        .setLngLat(getHalfpointPosition(previousPoint, point))
-        .addTo(map);
-
-    let newnode = { marker: node.halfpoint, halfpoint: halfpoint, index: node.index };
-    newnode.marker.addClassName('point-marker');
-    newnode.marker.removeClassName('halfpoint-marker');
-
-    newnode.marker.on('dragstart', () => {
-        nodeDragStart(newnode, territoryData, polygonIndex);
-    });
-
-    newnode.marker.on('drag', () => {
-        nodeDrag(newnode, territoryData, polygonIndex);
-    });
-
-    newnode.marker.on('dragend', () => {
-        nodeDragEnd(newnode, territoryData, polygonIndex);
-    });
-
-    newnode.marker.getElement().addEventListener('dblclick', (event) => {
-        event.stopPropagation();
-        nodeDblClick(newnode.index, territoryData, polygonIndex);
-    });
-
-    newnode.marker.getElement().addEventListener('click', (event) => {
-        event.stopPropagation();
-    });
-
-    node.halfpoint = new maplibregl.Marker({
-        draggable: true,
-        element: document.createElement('div'),
-        className: 'halfpoint-marker'
-    })
-        .setLngLat(getHalfpointPosition(point, nextPoint))
-        .addTo(map);
-
-    halfpoint.once('dragstart', () => {
-        addNode(newnode, territoryData, polygonIndex);
-    });
-    node.halfpoint.once('dragstart', () => {
-        addNode(node, territoryData, polygonIndex);
-    });
-
-    for (let i = node.index; i < editedTerritoryMarkers.length; i++) {
-        editedTerritoryMarkers[i].index++;
-    }
-
-    recordChangeset([{
-        id: editedTerritory.id,
-        data: {
-            coords: territoryData.coords.map((polygon) => Array.from(polygon))
-        }
-    }]);
-    territoryData.coords[polygonIndex].splice(newnode.index, 0, point);
-    editedTerritoryMarkers.splice(newnode.index, 0, newnode);
-
-    documentChanged();
-    refreshTerritoryGeojson(territoryData);
-}
-
-let beforeCoords = null
-function nodeDragStart(nodeMarker, territoryData, polygonIndex) {
-    if (!editedTerritory) return;
-
-    let changeset = [{
-        id: editedTerritory.id,
-        data: {
-            coords: territoryData.coords.map((polygon) => Array.from(polygon))
-        }
-    }];
-
-    recordChangeset(changeset);
-
-}
-
-function nodeDblClick(index, territoryData, polygonIndex) {
-    if (!editedTerritory) return;
-    if (editedTerritoryMarkers.length <= 3) return;
-
-    editedTerritoryMarkers[index].marker.remove();
-    editedTerritoryMarkers[index].halfpoint.remove();
-
-    recordChangeset([{
-        id: editedTerritory.id,
-        data: {
-            coords: territoryData.coords.map((polygon) => Array.from(polygon))
-        }
-    }]);
-
-    editedTerritoryMarkers.splice(index, 1);
-    territoryData.coords[polygonIndex].splice(index, 1);
-
-    documentChanged();
-    refreshTerritoryGeojson(territoryData);
 
 
-    for (let i = index; i < editedTerritoryMarkers.length; i++) {
-        editedTerritoryMarkers[i].index--;
-    }
-
-    refreshTerritoryGeojson(territoryData);
-    updateTerritoriesSource(territoryData);
-
-
-    // set halfpoint of next node
-    editedTerritoryMarkers[index % editedTerritoryMarkers.length].halfpoint.setLngLat(
-        getHalfpointPosition(territoryData.coords[polygonIndex][index === 0 ? territoryData.coords[polygonIndex].length - 1 : index - 1],
-            index === territoryData.coords[polygonIndex].length ? territoryData.coords[polygonIndex][0] : territoryData.coords[polygonIndex][index])
-    );
-}
-
-
-function nodeDrag(node, territoryData, polygonIndex) {
-    if (!editedTerritory) return;
-    const lngLat = node.marker.getLngLat();
-
-    editedTerritory.coords[polygonIndex][node.index] = [lngLat.lng, lngLat.lat];
-
-    let previousPoint = node.index === 0 ? editedTerritory.coords[polygonIndex][editedTerritory.coords[polygonIndex].length - 1] : editedTerritory.coords[polygonIndex][node.index - 1];
-    node.halfpoint.setLngLat(getHalfpointPosition(previousPoint, [lngLat.lng, lngLat.lat]));
-
-    let nextPoint = node.index >= editedTerritoryMarkers.length - 1 ? editedTerritory.coords[polygonIndex][0] : editedTerritory.coords[polygonIndex][node.index + 1];
-    editedTerritoryMarkers[(node.index + 1) % editedTerritoryMarkers.length].halfpoint.setLngLat(getHalfpointPosition(nextPoint, [lngLat.lng, lngLat.lat]));
-
-    refreshTerritoryGeojson(territoryData);
-    updateTerritoriesSource(territoryData);
-}
-
-function nodeDragEnd(node, territoryData, polygonIndex) {
-    let lastCoord = editedTerritory.coords[polygonIndex][node.index];
-    const lngLat = node.marker.getLngLat();
-
-    editedTerritory.coords[polygonIndex][node.index] = [lngLat.lng, lngLat.lat];
-
-    documentChanged();
-}
-
-
-
-
-function addNewTerritory() {
-
+function createTrianglePolygonOnScreen() {
     let center = map.getCenter();
     let projected = map.project(center);
     let size = map.unproject([projected.x + 50, projected.y + 50]).lng - map.unproject(projected).lng;
 
+
+    return [[center.lng - size, center.lat], [center.lng + size, center.lat], [center.lng, center.lat + size]];
+}
+
+function addPolygonToTerritory(territory) {
+    recordChangeset([{
+        id: territory.id,
+        data: {
+            coords: territory.coords.map((polygon) => Array.from(polygon))
+        }
+    }]);
+
+    territory.coords.push(createTrianglePolygonOnScreen());
+    documentChanged();
+
+    refreshTerritoryGeojson(territory);
+    updateTerritoriesSource(territory);
+    selectTerritoryForEditing(territory);
+}
+
+
+function addNewTerritory() {
     let number = getNewTerritoryNumber();
 
     const newTerritoryData = {
         name: number,
         desc: `Teren ${number}`,
-        coords: [[[center.lng - size, center.lat], [center.lng + size, center.lat], [center.lng, center.lat + size]]],
+        coords: [createTrianglePolygonOnScreen()],
         fill: document.getElementById("fill-input")?.value ?? "#000088",
         stroke: document.getElementById("stroke-input")?.value ?? "#000000",
         thickness: parseFloat(document.getElementById("thickness-input")?.value ?? 5),
@@ -425,6 +311,7 @@ function performRedo() {
 
 function commitChangeset(changeset) {
     let inverseChangeset = [];
+    let editedTerritoryId = null;
 
     for (let change of changeset) {
         if (change.id) {
@@ -452,6 +339,7 @@ function commitChangeset(changeset) {
                     id: territory.id,
                     data: previousData
                 });
+                editedTerritoryId = territory.id;
             }
         } else { // deleted territory
             let deletedTerritory = change.data;
@@ -464,6 +352,7 @@ function commitChangeset(changeset) {
                 id: deletedTerritory.id,
                 data: null
             });
+            editedTerritoryId = deletedTerritory.id;
         }
 
 
@@ -471,7 +360,8 @@ function commitChangeset(changeset) {
 
     // TODO: only update changd territories
     updateAllTerritories();
-    if (editedTerritory) {
+    if (editedTerritoryId) {
+        const editedTerritory = territories.find(t => t.id === editedTerritoryId);
         selectTerritoryForEditing(editedTerritory);
     }
 
