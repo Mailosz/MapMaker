@@ -138,13 +138,15 @@ function updateCurrentDraft() {
 
 
 function save() {
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(getJSONtoSave()));
+    const data = new Blob([JSON.stringify(getJSONtoSave())], { type: 'application/json' });
+    const downloadUrl = URL.createObjectURL(data);
     const downloadAnchorNode = document.createElement('a');
-    downloadAnchorNode.setAttribute("href", dataStr);
-    downloadAnchorNode.setAttribute("download", "territory.json");
+    downloadAnchorNode.setAttribute("href", downloadUrl);
+    downloadAnchorNode.setAttribute("download", currentProjectName ? currentProjectName + ".territory.json" : "territory.json");
     document.body.appendChild(downloadAnchorNode); // required for firefox
     downloadAnchorNode.click();
     downloadAnchorNode.remove();
+    window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
     savedOn = undoStack.length;
 }
 
