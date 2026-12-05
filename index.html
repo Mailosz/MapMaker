@@ -106,8 +106,14 @@
             font-size: large;
         }
 
-        #save-popover, #search-popover {
+        #save-popover, #search-popover, #view-popover {
             position-area: top;
+        }
+
+        .menu:popover-open {
+            position-area: top;
+            display: flex;
+            flex-direction: column;
         }
 
         #draft-popover {    
@@ -141,6 +147,15 @@
         .save-button {
             background-color: #33cc33;
             line-height: 1.2;
+        }
+
+        .options-button {
+            background-color: #b0d8ff;
+            line-height: 1.2;
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            z-index: 100;
         }
 
         .print-iframe {
@@ -210,18 +225,6 @@
                 <button onclick="load();closePopover(this)">Otwórz z pliku</button>
                 <hr>
                 <button onclick="print();closePopover(this)">Drukuj</button>
-                <hr>
-                <details>
-                    <summary>Pokazuj:</summary>
-                    <div style="display: flex; flex-direction: column;">
-                        <label><input type="checkbox" onchange="toggleShowLayer('building-number',this.checked)" checked> Numery domów</label>
-                        <label><input type="checkbox" onchange="toggleShowLayer('poi_r1',this.checked)" checked> Wybrane miejsca</label>
-                        <label><input type="checkbox" onchange="toggleShowLayer('poi_transit',this.checked)" checked> Przystanki i parkingi</label>
-                        <label><input type="checkbox" onchange="toggleShowLayer('label_other',this.checked)" checked> Nazwy osiedli</label>
-                        <label><input type="checkbox" onchange="toggleShowLayer('label_village',this.checked)" checked> Nazwy wsi</label>
-                        <label><input type="checkbox" onchange="toggleShowLayer('boundary_9',this.checked);toggleShowLayer('boundary_3',this.checked)" checked> Granice administracyjne</label>
-                    </div>
-                </details>
             </div>
         </div>
         <details id="territory-list-details">
@@ -232,7 +235,7 @@
                     <div popover="manual" id="search-popover" class="overlay" style="padding: 8px;" ontoggle="searchPopoverToggle(event)">
                         <input id="search-input" type="text" placeholder="Szukaj..." autofocus oninput="searchTerritoryList(this.value)" style="flex: 1; width: auto;">
                     </div>
-                    <button popovertarget="save-popover" popovertargetaction="toggle">...</button>
+                    <button popovertarget="save-popover" popovertargetaction="toggle">⋯</button>
                 </div>
             </summary>
             <div id="territory-list">
@@ -243,6 +246,12 @@
             <label><input id="show-all" type="checkbox" checked onchange="toggleShowAll(this.checked)">Pokazuj</label>
             <button onclick="addNewTerritory()" title="Dodaj teren">+</button>
 
+        </div>
+    </div>
+    <div class="overlay" style="position: fixed; right: 10px; bottom: 10px;">
+        <button popovertarget="view-popover" popovertargetaction="toggle">👁</button>
+        <div popover="auto" class="overlay" id="view-popover">
+            <div id="layer-options" style="display: flex; flex-direction: column;"></div>
         </div>
     </div>
     <!-- <dialog class="overlay territory-dialog" open>

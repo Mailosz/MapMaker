@@ -223,6 +223,23 @@ function openCardForTerritory(territory) {
     dialog.classList.add('overlay');
     dialog.classList.add('territory-dialog');
 
+    let optionsButton = document.createElement('button');
+    optionsButton.classList.add('options-button');
+    optionsButton.textContent = '⋯';
+    dialog.appendChild(optionsButton);
+
+    let optionsPopover = document.createElement('div');
+    optionsPopover.popover = 'auto';
+    optionsPopover.classList.add('overlay');
+    optionsPopover.classList.add('menu');
+    optionsPopover.id = `territory-view-options-${territory.id}`;
+    optionsPopover.style.padding = '8px';
+
+    optionsButton.setAttribute('popovertarget', optionsPopover.id);
+    optionsButton.setAttribute('popovertargetaction', 'toggle');
+
+    dialog.appendChild(optionsPopover);
+
     let buttonsContainer = document.createElement('div');
     buttonsContainer.classList.add('buttons-container');
     dialog.appendChild(buttonsContainer);
@@ -232,8 +249,6 @@ function openCardForTerritory(territory) {
     closeButton.textContent = 'X';
     closeButton.onclick = () => dialog.close();
     buttonsContainer.appendChild(closeButton);
-
-    
 
     document.body.appendChild(dialog);
     dialog.showModal();
@@ -247,6 +262,17 @@ function openCardForTerritory(territory) {
     card.setAttribute('editable', 'true');
     card.setAttribute('geojson', JSON.stringify([territory.geojson]));
     card.setAttribute('markers', JSON.stringify(territory.markers));
+    card.setAttribute('hidden-layers', JSON.stringify(territory.hiddenLayers || []));
+
+    const hiddenLayers = [...(territory.hiddenLayers || [])];
+    createLayerOptions(optionsPopover, hiddenLayers, (nextHiddenLayers) => {
+        commitChangeset([{
+            id: territory.id,
+            data: { hiddenLayers: nextHiddenLayers }
+        }]);
+        card.setAttribute('hidden-layers', JSON.stringify(nextHiddenLayers));
+    });
+
     card.setAttribute('center', JSON.stringify(getTeritoryCenter(territory)));
     card.setAttribute('zoom', JSON.stringify(getTerritoryZoom(territory)));
     card.setAttribute('bearing', JSON.stringify(getTerritoryBearing(territory)));
@@ -343,4 +369,56 @@ function searchPopoverToggle(event) {
     } else {
         searchTerritoryList("");
     }
+}
+
+const visibleLayerOptions = window.visibleLayerOptions = [
+    { layers: ["building-number"], label: "Numery domów" },
+    { layers: ["poi_r1"], label: "Wybrane miejsca" },
+    { layers: ["poi_transit"], label: "Przystanki i parkingi" },
+    { layers: ["label_other"], label: "Nazwy osiedli" },
+    { layers: ["label_village"], label: "Nazwy wsi" },
+    { layers: ["boundary_9", "boundary_3"], label: "Granice administracyjne" }
+];
+
+function toggleShowLayer(layerName, show) {
+    map.setLayoutProperty(layerName, 'visibility', show ? 'visible' : 'none');
+}
+
+function createLayerOptions(container, hiddenLayers = null, onChange = null) {
+    for (const option of visibleLayerOptions) {
+        const label = document.createElement("label");
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = hiddenLayers === null
+            ? true
+            : !option.layers.some(layerName => hiddenLayers.includes(layerName));
+
+        checkbox.addEventListener("change", () => {
+            if (hiddenLayers === null) {
+                for (const layerName of option.layers) {
+                    toggleShowLayer(layerName, checkbox.checked);
+                }
+                return;
+            }
+
+            for (const layerName of option.layers) {
+                if (checkbox.checked) {
+                    const index = hiddenLayers.indexOf(layerName);
+                    if (index >= 0) hiddenLayers.splice(index, 1);
+                } else if (!hiddenLayers.includes(layerName)) {
+                    hiddenLayers.push(layerName);
+                }
+            }
+
+            if (onChange) onChange([...hiddenLayers]);
+        });
+
+        label.append(checkbox, ` ${option.label}`);
+        container.appendChild(label);
+    }
+}
+
+const layerOptionsContainer = document.getElementById("layer-options");
+if (layerOptionsContainer) {
+    createLayerOptions(layerOptionsContainer);
 }

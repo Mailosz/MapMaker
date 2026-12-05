@@ -28,6 +28,9 @@ function loadTerritory(territoryJsonData) {
             ...marker,
             coords: Array.from(marker.coords)
         })),
+        hiddenLayers: Array.isArray(territoryJsonData.hiddenLayers)
+            ? [...territoryJsonData.hiddenLayers]
+            : [],
         geojson: {
             "type": "Feature",
             "geometry": {
@@ -109,6 +112,7 @@ function getJSONtoSave() {
                 desc: t.name,
                 coords: t.coords,
                 markers: t.markers,
+                hiddenLayers: t.hiddenLayers,
                 fill: t.fill,
                 stroke: t.stroke,
                 thickness: t.thickness,

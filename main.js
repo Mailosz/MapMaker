@@ -232,6 +232,7 @@ function addNewTerritory() {
         desc: `Teren ${number}`,
         coords: [createTrianglePolygonOnScreen()],
         markers: [],
+        hiddenLayers: [],
         fill: document.getElementById("fill-input")?.value ?? "#000088",
         stroke: document.getElementById("stroke-input")?.value ?? "#000000",
         thickness: parseFloat(document.getElementById("thickness-input")?.value ?? 5),

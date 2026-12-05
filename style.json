@@ -2482,12 +2482,28 @@
       }
     },
     {
+      "id": "territories-stroke-layer",
+      "type": "line",
+      "source": "territories-source",
+      "layout": {},
+      "paint": {
+        "line-width": ["get", "thickness"],
+        "line-color": ["get", "strokeColor"]
+      }
+    },
+    {
       "id": "territories-marker-layer",
       "type": "circle",
       "source": "territories-source",
-      "filter": ["==", ["geometry-type"], "Point"],
+      "filter": [
+        "==",
+        [
+          "geometry-type"
+        ],
+        "Point"
+      ],
       "paint": {
-        "circle-radius": 9,
+        "circle-radius": 8,
         "circle-color": "limegreen",
         "circle-stroke-width": 2,
         "circle-stroke-color": "#555"
@@ -2497,26 +2513,30 @@
       "id": "territories-marker-label-layer",
       "type": "symbol",
       "source": "territories-source",
-      "filter": ["==", ["geometry-type"], "Point"],
+      "filter": [
+        "==",
+        [
+          "geometry-type"
+        ],
+        "Point"
+      ],
       "layout": {
-        "text-field": ["to-string", ["get", "markerNumber"]],
-        "text-size": 10,
-        "text-font": ["Noto Sans Bold"]
+        "text-field": [
+          "to-string",
+          [
+            "get",
+            "markerNumber"
+          ]
+        ],
+        "text-size": 12,
+        "text-font": [
+          "Noto Sans Bold"
+        ]
       },
       "paint": {
         "text-color": "#111",
         "text-halo-color": "#fff",
-        "text-halo-width": 0.5
-      }
-    },
-    {
-      "id": "territories-stroke-layer",
-      "type": "line",
-      "source": "territories-source",
-      "layout": {},
-      "paint": {
-        "line-width": ["get", "thickness"],
-        "line-color": ["get", "strokeColor"]
+        "text-halo-width": 0.75
       }
     },
     {

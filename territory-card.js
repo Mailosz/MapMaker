@@ -3,11 +3,12 @@ import { Builder, signal, OxCustomElementBase } from "./ox.js";
     
 class TerritoryCard extends OxCustomElementBase {
 
-    static observedAttributes = ["territory-id", "territory-name", "description", "geojson", "markers", "bearing", "center", "zoom", "pitch", "editable", "card-src", "static-image"];
+    static observedAttributes = ["territory-id", "territory-name", "description", "geojson", "markers", "hidden-layers", "bearing", "center", "zoom", "pitch", "editable", "card-src", "static-image"];
 
     geojson;
     markerFeatures = [];
     territoryFeatures = [];
+    hiddenLayers = [];
     isEditable = null;
     #cardLoad;
 
@@ -73,9 +74,32 @@ class TerritoryCard extends OxCustomElementBase {
         this.customAttributes.editable.listen((value) => {
             this.isEditable = value === "true";
         });
+
+        this.customAttributes["hidden-layers"].listen((value) => {
+            this.hiddenLayers = value ? JSON.parse(value) : [];
+            this.applyHiddenLayers();
+        });
     }
 
     connectedCallback() {
+    }
+
+    applyHiddenLayers() {
+        if (!this.mapElement?.loaded()) return;
+
+        for (const layerName of this.hiddenLayers) {
+            if (this.mapElement.getLayer(layerName)) {
+                this.mapElement.setLayoutProperty(layerName, 'visibility', 'none');
+            }
+        }
+
+        for (const option of window.visibleLayerOptions || []) {
+            for (const layerName of option.layers) {
+                if (this.mapElement.getLayer(layerName) && !this.hiddenLayers.includes(layerName)) {
+                    this.mapElement.setLayoutProperty(layerName, 'visibility', 'visible');
+                }
+            }
+        }
     }
 
     updateGeojson() {
@@ -112,6 +136,7 @@ class TerritoryCard extends OxCustomElementBase {
             if (this.geojson) {
                 this.mapElement.getSource("territories-source").setData(this.geojson);
             }
+            this.applyHiddenLayers();
             this.dispatchEvent(new CustomEvent('loaded', { }));
         });
 

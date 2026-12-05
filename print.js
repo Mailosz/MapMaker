@@ -143,6 +143,20 @@ async function renderTerritoryToImage(renderMap, territory) {
     // Update source
     renderMap.getSource("territories-source").setData(geojson);
 
+    for (const option of window.visibleLayerOptions || []) {
+        for (const layerName of option.layers) {
+            if (renderMap.getLayer(layerName)) {
+                renderMap.setLayoutProperty(layerName, 'visibility', 'visible');
+            }
+        }
+    }
+
+    for (const layerName of territory.hiddenLayers || []) {
+        if (renderMap.getLayer(layerName)) {
+            renderMap.setLayoutProperty(layerName, 'visibility', 'none');
+        }
+    }
+
     // Set view
     renderMap.jumpTo({
         center: getTeritoryCenter(territory),
