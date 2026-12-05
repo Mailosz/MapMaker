@@ -56,50 +56,140 @@ function loadTerritory(territoryJsonData) {
     return newTerritory;
 }
 
-function findDrafts() {
-    drafts = localStorage.getItem('drafts');
+const DRAFT_DATABASE_NAME = 'mapmaker';
+const DRAFT_DATABASE_VERSION = 1;
+const DRAFT_STORE_NAME = 'app-data';
+const DRAFTS_STORAGE_KEY = 'drafts';
+let draftDatabasePromise;
+let draftStorageReady = Promise.resolve();
+let draftStorageErrorReported = false;
 
-    if (!drafts) {
-        drafts = [];
-    } else {
+function openDraftDatabase() {
+    if (!draftDatabasePromise) {
+        draftDatabasePromise = new Promise((resolve, reject) => {
+            const request = indexedDB.open(DRAFT_DATABASE_NAME, DRAFT_DATABASE_VERSION);
+            request.onupgradeneeded = () => {
+                request.result.createObjectStore(DRAFT_STORE_NAME, { keyPath: 'key' });
+            };
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+    }
+    return draftDatabasePromise;
+}
+
+async function readStoredDrafts(database) {
+    return new Promise((resolve, reject) => {
+        const transaction = database.transaction(DRAFT_STORE_NAME, 'readonly');
+        const request = transaction.objectStore(DRAFT_STORE_NAME).get(DRAFTS_STORAGE_KEY);
+        request.onsuccess = () => resolve(request.result?.value);
+        request.onerror = () => reject(request.error);
+        transaction.onabort = () => reject(transaction.error);
+    });
+}
+
+async function writeDraftsToDatabase(draftList) {
+    const database = await openDraftDatabase();
+    return new Promise((resolve, reject) => {
+        const transaction = database.transaction(DRAFT_STORE_NAME, 'readwrite');
+        transaction.objectStore(DRAFT_STORE_NAME).put({
+            key: DRAFTS_STORAGE_KEY,
+            value: draftList
+        });
+        transaction.oncomplete = resolve;
+        transaction.onerror = () => reject(transaction.error);
+        transaction.onabort = () => reject(transaction.error);
+    });
+}
+
+async function writeStoredDrafts(draftList) {
+    await draftStorageReady;
+    return writeDraftsToDatabase(draftList);
+}
+
+async function requestPersistentStorage() {
+    const storage = navigator.storage;
+    if (!storage?.persist || !storage.persisted) {
+        return false;
+    }
+
+    try {
+        if (await storage.persisted()) {
+            return true;
+        }
+        return await storage.persist();
+    } catch (error) {
+        console.warn('Could not request persistent browser storage.', error);
+        return false;
+    }
+}
+
+async function loadStoredDrafts() {
+    await requestPersistentStorage();
+    const database = await openDraftDatabase();
+    const storedDrafts = await readStoredDrafts(database);
+    return storedDrafts === undefined ? [] : storedDrafts;
+}
+
+function reportDraftStorageError(error) {
+    console.error('Could not save browser drafts.', error);
+    if (!draftStorageErrorReported) {
+        draftStorageErrorReported = true;
+        window.alert('Nie udało się zapisać wersji roboczej w przeglądarce. Zapisz projekt do pliku, aby go nie stracić.');
+    }
+}
+
+async function findDrafts() {
+    draftStorageReady = loadStoredDrafts();
+    try {
+        drafts = (await draftStorageReady)
+            .filter(draft => draft.data)
+            .sort((a, b) => b.timestamp - a.timestamp);
+
         const draftList = document.getElementById('draft-list');
+        for (let draft of drafts) {
+            let draftButton = document.createElement('button');
+            draftButton.innerHTML = `${draft.data.name}&emsp;${new Date(draft.timestamp).toLocaleString()}`;
+            draftButton.onclick = () => {
+                currentDraft = draft;
+                changeProject(draft.data);
+                closePopover(draftButton);
+            };
 
-        drafts = JSON.parse(drafts).filter(draft => draft.data).sort((a, b) => b.timestamp - a.timestamp);
+            let div = document.createElement('div');
+            div.appendChild(draftButton);
 
+            let deleteButton = document.createElement('button');
+            deleteButton.innerText = "Usuń";
+            deleteButton.onclick = async () => {
+                if (!window.confirm("Czy na pewno chcesz usunąć ten szkic?")) {
+                    return;
+                }
+                drafts.splice(drafts.indexOf(draft), 1);
+                div.remove();
+                if (draftList.firstChild === null) {
+                    document.getElementById('draft-popover')?.hidePopover();
+                }
+                try {
+                    await writeStoredDrafts(drafts);
+                    draftStorageErrorReported = false;
+                } catch (error) {
+                    reportDraftStorageError(error);
+                }
+            };
+            div.appendChild(deleteButton);
+            draftList.appendChild(div);
+        }
         if (drafts.length > 0) {
-            for (let draft of drafts) {
-                let draftButton = document.createElement('button');
-                draftButton.innerHTML = `${draft.data.name}&emsp;${new Date(draft.timestamp).toLocaleString()}`;
-                draftButton.onclick = () => {
-                    currentDraft = draft;
-                    changeProject(draft.data);
-                    closePopover(draftButton);
-                };
-
-                let div = document.createElement('div');
-                div.appendChild(draftButton);
-
-                let deleteButton = document.createElement('button');
-                deleteButton.innerText = "Usuń";
-                deleteButton.onclick = () => {
-                    if (!window.confirm("Czy na pewno chcesz usunąć ten szkic?")) {
-                        return;
-                    }
-                    drafts.splice(drafts.indexOf(draft), 1);
-                    localStorage.setItem('drafts', JSON.stringify(drafts));
-                    div.remove();
-                    if (draftList.firstChild === null) {
-                        document.getElementById('draft-popover')?.hidePopover();
-                    }
-                };
-                div.appendChild(deleteButton);
-                draftList.appendChild(div);
-            }
             document.getElementById('draft-popover')?.showPopover();
         }
+
+        drafts.push(currentDraft);
+        await writeStoredDrafts(drafts);
+        draftStorageErrorReported = false;
+    } catch (error) {
+        reportDraftStorageError(error);
     }
-    drafts.push(currentDraft);
-    localStorage.setItem('drafts', JSON.stringify(drafts));
 }
 
 function getJSONtoSave() {
@@ -133,7 +223,9 @@ function documentChanged() {
 function updateCurrentDraft() {
     currentDraft.timestamp = Date.now();
     currentDraft.data = getJSONtoSave();
-    localStorage.setItem('drafts', JSON.stringify(drafts));
+    writeStoredDrafts(drafts)
+        .then(() => { draftStorageErrorReported = false; })
+        .catch(reportDraftStorageError);
 }
 
 
