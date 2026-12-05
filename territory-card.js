@@ -3,9 +3,11 @@ import { Builder, signal, OxCustomElementBase } from "./ox.js";
     
 class TerritoryCard extends OxCustomElementBase {
 
-    static observedAttributes = ["territory-id", "territory-name", "description", "geojson", "bearing", "center", "zoom", "pitch", "editable", "card-src", "static-image"];
+    static observedAttributes = ["territory-id", "territory-name", "description", "geojson", "markers", "bearing", "center", "zoom", "pitch", "editable", "card-src", "static-image"];
 
     geojson;
+    markerFeatures = [];
+    territoryFeatures = [];
     isEditable = null;
     #cardLoad;
 
@@ -14,13 +16,23 @@ class TerritoryCard extends OxCustomElementBase {
         this.attachShadow({ mode: 'open' });
         
         this.customAttributes.geojson.listen((value) => {
-            this.geojson = {
-                "type": "FeatureCollection",
-                "features": JSON.parse(value)
-            };
-            if (this.mapElement?.loaded()) {
-                this.mapElement.getSource("territories-source").setData(JSON.stringify(this.geojson));
-            }
+            this.territoryFeatures = value ? JSON.parse(value) : [];
+            this.updateGeojson();
+        });
+
+        this.customAttributes.markers.listen((value) => {
+            const markers = value ? JSON.parse(value) : [];
+            this.markerFeatures = markers.map((marker, index) => ({
+                type: "Feature",
+                geometry: {
+                    type: "Point",
+                    coordinates: marker.coords
+                },
+                properties: {
+                    markerNumber: index + 1
+                }
+            }));
+            this.updateGeojson();
         });
 
         this.customAttributes["card-src"].listen((value) => {
@@ -64,6 +76,17 @@ class TerritoryCard extends OxCustomElementBase {
     }
 
     connectedCallback() {
+    }
+
+    updateGeojson() {
+        this.geojson = {
+            type: "FeatureCollection",
+            features: [...this.territoryFeatures, ...this.markerFeatures]
+        };
+
+        if (this.mapElement?.loaded()) {
+            this.mapElement.getSource("territories-source").setData(this.geojson);
+        }
     }
 
     setStaticImage(imageData) {

@@ -1,4 +1,3 @@
-
 function print() {
 
     let printDiv = document.createElement('div');
@@ -126,7 +125,19 @@ async function createRenderer() {
 async function renderTerritoryToImage(renderMap, territory) {
     const geojson = {
         type: "FeatureCollection",
-        features: [territory.geojson]
+        features: [
+            territory.geojson,
+            ...territory.markers.map((marker, index) => ({
+                type: "Feature",
+                geometry: {
+                    type: "Point",
+                    coordinates: marker.coords
+                },
+                properties: {
+                    markerNumber: index + 1
+                }
+            }))
+        ]
     };
 
     // Update source

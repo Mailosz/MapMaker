@@ -1,6 +1,7 @@
 let undoStack = [];
 let redoStack = [];
 let editedTerritoryMarkers = [];
+let editedTerritoryStandaloneMarkers = [];
 let editedTerritory = null;
 let territories = [];
 let savedOn = 0;
@@ -72,7 +73,23 @@ map.on('load', () => {
 
 
 function updateTerritoriesSource() {
-    territoriesSource.setData(territoriesSourceGeojson);
+    const markerFeatures = editedTerritory
+        ? (editedTerritory.markers || []).map((marker, index) => ({
+            type: "Feature",
+            geometry: {
+                type: "Point",
+                coordinates: marker.coords
+            },
+            properties: {
+                markerNumber: index + 1
+            }
+        }))
+        : [];
+
+    territoriesSource.setData({
+        type: "FeatureCollection",
+        features: [...territoriesSourceGeojson.features, ...markerFeatures]
+    });
 }
 
 map.on('click', (e) => {

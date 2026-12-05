@@ -1,4 +1,3 @@
-
 function toggleShowLayer(layerName, show) {
     map.setLayoutProperty(layerName, 'visibility', show ? 'visible' : 'none');
 }
@@ -247,6 +246,7 @@ function openCardForTerritory(territory) {
     card.setAttribute('description', territory.name);
     card.setAttribute('editable', 'true');
     card.setAttribute('geojson', JSON.stringify([territory.geojson]));
+    card.setAttribute('markers', JSON.stringify(territory.markers));
     card.setAttribute('center', JSON.stringify(getTeritoryCenter(territory)));
     card.setAttribute('zoom', JSON.stringify(getTerritoryZoom(territory)));
     card.setAttribute('bearing', JSON.stringify(getTerritoryBearing(territory)));

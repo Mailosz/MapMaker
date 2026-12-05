@@ -76,6 +76,9 @@ function removeEditingMarkers() {
         node.halfpoint.remove();
     });
     editedTerritoryMarkers = [];
+
+    editedTerritoryStandaloneMarkers.forEach(item => item.marker.remove());
+    editedTerritoryStandaloneMarkers = [];
 }
 
 function getPolygonMarkers(polygonIndex) {
@@ -97,6 +100,7 @@ function selectTerritoryForEditing(territoryData, polygonIndex = 0) {
 
     if (!territoryData) {
         document.getElementById('territory-form').setAttribute('disabled', '');
+        updateTerritoriesSource();
         return;
     }
 
@@ -106,8 +110,13 @@ function selectTerritoryForEditing(territoryData, polygonIndex = 0) {
         });
     }
 
+    for (const markerData of territoryData.markers || []) {
+        editedTerritoryStandaloneMarkers.push(createStandaloneMarker(markerData, territoryData));
+    }
+
 
     territoryData.listElement.classList.add('selected');
+    updateTerritoriesSource();
 
     let form = document.getElementById('territory-form');
     form.removeAttribute('disabled');
@@ -222,6 +231,7 @@ function addNewTerritory() {
         name: number,
         desc: `Teren ${number}`,
         coords: [createTrianglePolygonOnScreen()],
+        markers: [],
         fill: document.getElementById("fill-input")?.value ?? "#000088",
         stroke: document.getElementById("stroke-input")?.value ?? "#000000",
         thickness: parseFloat(document.getElementById("thickness-input")?.value ?? 5),
@@ -370,3 +380,77 @@ function commitChangeset(changeset) {
     return inverseChangeset;
 }
 
+
+
+function copyMarkers(markers) {
+    return markers.map(marker => ({
+        ...marker,
+        coords: Array.from(marker.coords)
+    }));
+}
+
+function createStandaloneMarker(markerData, territoryData) {
+    const marker = new maplibregl.Marker({
+        draggable: true,
+        element: document.createElement('div'),
+        className: 'point-marker standalone-marker'
+    })
+        .setLngLat(markerData.coords)
+        .addTo(map);
+
+    const item = { marker, markerData };
+
+    marker.getElement().addEventListener('click', (event) => {
+        event.stopPropagation();
+    });
+
+    marker.on('dragstart', () => {
+        recordChangeset([{
+            id: territoryData.id,
+            data: { markers: copyMarkers(territoryData.markers) }
+        }]);
+    });
+
+    marker.on('drag', () => {
+        const lngLat = marker.getLngLat();
+        markerData.coords = [lngLat.lng, lngLat.lat];
+        updateTerritoriesSource();
+        documentChanged();
+    });
+
+    marker.getElement().addEventListener('dblclick', (event) => {
+        event.stopPropagation();
+
+        recordChangeset([{
+            id: territoryData.id,
+            data: { markers: copyMarkers(territoryData.markers) }
+        }]);
+
+        const index = territoryData.markers.indexOf(markerData);
+        if (index >= 0) territoryData.markers.splice(index, 1);
+
+        marker.remove();
+        editedTerritoryStandaloneMarkers.splice(editedTerritoryStandaloneMarkers.indexOf(item), 1);
+        updateTerritoriesSource();
+        documentChanged();
+    });
+
+    return item;
+}
+
+function addMarkerToTerritory(territory) {
+    const center = map.getCenter();
+    const markerData = {
+        coords: [center.lng, center.lat]
+    };
+
+    recordChangeset([{
+        id: territory.id,
+        data: { markers: copyMarkers(territory.markers) }
+    }]);
+
+    territory.markers.push(markerData);
+    editedTerritoryStandaloneMarkers.push(createStandaloneMarker(markerData, territory));
+    updateTerritoriesSource();
+    documentChanged();
+}

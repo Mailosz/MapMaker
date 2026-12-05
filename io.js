@@ -24,6 +24,10 @@ function loadTerritory(territoryJsonData) {
         number: territoryJsonData.name,
         name: territoryJsonData.desc,
         coords: territoryJsonData.coords,
+        markers: (territoryJsonData.markers || []).map(marker => ({
+            ...marker,
+            coords: Array.from(marker.coords)
+        })),
         geojson: {
             "type": "Feature",
             "geometry": {
@@ -104,6 +108,7 @@ function getJSONtoSave() {
                 name: t.number,
                 desc: t.name,
                 coords: t.coords,
+                markers: t.markers,
                 fill: t.fill,
                 stroke: t.stroke,
                 thickness: t.thickness,
