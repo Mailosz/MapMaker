@@ -1,3 +1,13 @@
+function onloadInit() {
+    updateProjectFileButtons();
+    findDrafts();
+    let popup = document.getElementById('project-popup');
+    if (popup) {
+        popup.showModal();
+    }
+}
+
+
 function toggleShowLayer(layerName, show) {
     map.setLayoutProperty(layerName, 'visibility', show ? 'visible' : 'none');
 }
@@ -90,8 +100,12 @@ function setProjectName(name) {
 
 
 function closePopover(el) {
-    const popover = el.closest('[popover]');
-    popover.hidePopover();
+    const popup = el.closest('dialog,[popover]');
+    if (popup.hasAttribute("popover")) {
+        popup.hidePopover();
+    } else {
+        popup.close();
+    }
 }
 
 

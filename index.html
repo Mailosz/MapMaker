@@ -116,12 +116,16 @@
             flex-direction: column;
         }
 
-        #draft-popover {    
+        #project-popup {    
             inset: 0;
             margin: auto;
             padding: 8px; 
             max-width: 500px; 
             text-align: center;
+        }
+
+        #draft-recovery {    
+            display: none;
         }
 
         .territory-dialog {
@@ -213,7 +217,7 @@
 
     </style>
 </head>
-<body class="edit-mode" onload="findDrafts();">
+<body class="edit-mode" onload="onloadInit()">
     <div id="map-container"></div>
     <div class="overlay" style="position: fixed; top: 10px; left: 10px;">
         <label><input type="checkbox" id="edit-mode-toggle" onchange="toggleEditMode(this.checked)" checked> Tryb edycji</label>
@@ -232,10 +236,18 @@
             </form>
         </details>
     </div>
-    <dialog open class="overlay" id="draft-popover">
-        <p>Znaleziono wersję roboczą. Wybierz aby kontynuować pracę:</p>
-        <p style="font-size: smaller; font-weight: bold;">Uwaga: poniższe projekty mogą zostać usunięte w każdej chwili. Zapisz je aby nie stracić swojej pracy.</p>
-        <div id="draft-list"></div>
+    <dialog class="overlay" id="project-popup">
+        <p>Wybierz sposób pracy:</p>
+        <button id="new-project-file-button" disabled onclick="newProjectFile(this); ">Nowy projekt</button>
+        <button id="open-project-button" disabled onclick="openProject(this);">Otwórz projekt</button>
+        <button onclick="closeProject(this);">Zamknij projekt</button>
+        <hr>
+        <div id="draft-recovery" style="font-size: smaller;">
+            <p>Znaleziono wersję roboczą. Wybierz aby kontynuować pracę:</p>
+            <p style="font-weight: bold;">Uwaga: poniższe projekty mogą zostać usunięte w każdej chwili. Zapisz
+                je aby nie stracić swojej pracy.</p>
+            <div id="draft-list"></div>
+        </div>
     </dialog>
     <div class="overlay" style="position: fixed; left: 10px; bottom: 10px; max-width: 35%;">
         <div popover="auto" class="overlay" id="save-popover">
@@ -245,9 +257,7 @@
                 </label>
                 <div id="project-file-indicator" role="status" aria-live="polite"></div>
                 <hr>
-                <button onclick="newProjectFile(this)">Nowy projekt</button>
-                <button onclick="openProject();closePopover(this)">Otwórz projekt</button>
-                <button onclick="closeProject(this)">Zamknij projekt</button>
+                <button onclick="document.getElementById('project-popup').showModal()">Zmień projekt</button>
                 <hr>
                 <button onclick="save();closePopover(this)">Eksportuj do pliku</button>
                 <button onclick="load();closePopover(this)">Importuj z pliku</button>

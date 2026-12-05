@@ -7,7 +7,9 @@ let territories = [];
 let savedOn = 0;
 let currentDraft = {
     timestamp: Date.now(),
-    data: null
+    data: null,
+    persistedToDisk: false,
+    fileName: null
 };
 let drafts = [];
 let currentProjectName = "";

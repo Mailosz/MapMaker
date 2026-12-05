@@ -250,6 +250,18 @@ function updateSaveIndicator(state) {
     }
 }
 
+function updateProjectFileButtons() {
+    const newProjectButton = document.getElementById('new-project-file-button');
+    const openProjectButton = document.getElementById('open-project-button');
+
+    if (newProjectButton) {
+        newProjectButton.disabled = typeof window.showSaveFilePicker !== 'function';
+    }
+    if (openProjectButton) {
+        openProjectButton.disabled = typeof window.showOpenFilePicker !== 'function';
+    }
+}
+
 function setSyncFileHandle(handle) {
     if (fileSyncTimer !== null) {
         window.clearTimeout(fileSyncTimer);
@@ -289,6 +301,10 @@ function reportFileSyncError(error) {
         }
         updateProjectModeIndicator();
         updateSaveIndicator('error');
+        currentDraft.fileName = null;
+        latestDraftWrite = writeStoredDrafts(drafts)
+            .then(() => { draftStorageErrorReported = false; })
+            .catch(reportDraftStorageError);
         removeStoredSyncFileHandle().catch(deleteError => {
             console.error('Could not clear the unavailable project file handle.', deleteError);
         });
@@ -341,7 +357,7 @@ function enqueueFileSync(pending) {
         updateSaveIndicator('saving');
         await writeProjectFile(pending.handle, pending.contents);
         return true;
-    }).then(written => {
+    }).then(async written => {
         if (!written || pending.generation !== syncFileGeneration) return written;
 
         savedOn = pending.savedUndoPosition;
@@ -351,7 +367,12 @@ function enqueueFileSync(pending) {
         }
         if (pending.revision === fileSyncRevision) {
             fileSyncDirty = false;
+            pending.draft.persistedToDisk = true;
             updateSaveIndicator('saved');
+            latestDraftWrite = writeStoredDrafts(drafts)
+                .then(() => { draftStorageErrorReported = false; })
+                .catch(reportDraftStorageError);
+            await latestDraftWrite;
         } else {
             updateSaveIndicator('unsaved');
         }
@@ -409,6 +430,7 @@ function syncProjectToFile(projectData, draftWritePromise = latestDraftWrite) {
         generation,
         contents: JSON.stringify(projectData),
         draftWritePromise,
+        draft: currentDraft,
         savedUndoPosition: undoStack.length,
         revision: ++fileSyncRevision
     };
@@ -429,28 +451,39 @@ function syncProjectToFile(projectData, draftWritePromise = latestDraftWrite) {
 }
 
 async function findDrafts() {
+    
     draftStorageReady = loadStoredDrafts();
     try {
         drafts = (await draftStorageReady)
-            .filter(draft => draft.data)
+            .filter(draft => draft.data && draft.persistedToDisk !== true)
+            .map(draft => {
+                draft.persistedToDisk = false;
+                draft.fileName = typeof draft.fileName === 'string' ? draft.fileName : null;
+                return draft;
+            })
             .sort((a, b) => b.timestamp - a.timestamp);
 
         if (startupProjectData) {
             await changeProject(startupProjectData);
-            if (drafts.length > 0) {
-                currentDraft = drafts[0];
-            }
-            currentDraft.timestamp = Date.now();
-            currentDraft.data = getJSONtoSave();
-            if (!drafts.includes(currentDraft)) {
-                drafts.push(currentDraft);
-            }
+            currentDraft = {
+                timestamp: Date.now(),
+                data: getJSONtoSave(),
+                persistedToDisk: true,
+                fileName: syncFileHandle ? syncFileHandle.name : null
+            };
+            drafts.push(currentDraft);
         }
 
         const draftList = document.getElementById('draft-list');
-        for (let draft of drafts) {
+        for (let draft of drafts.filter(draft => draft.persistedToDisk !== true)) {
             let draftButton = document.createElement('button');
-            draftButton.innerHTML = `${draft.data.name}&emsp;${new Date(draft.timestamp).toLocaleString()}`;
+            draftButton.textContent = `${draft.data.name}\u2003${new Date(draft.timestamp).toLocaleString()}`;
+            if (draft.fileName) {
+                draftButton.appendChild(document.createElement('br'));
+                const fileName = document.createElement('small');
+                fileName.textContent = draft.fileName;
+                draftButton.appendChild(fileName);
+            }
             draftButton.onclick = async () => {
                 try {
                     await disconnectSyncFile();
@@ -475,7 +508,7 @@ async function findDrafts() {
                 drafts.splice(drafts.indexOf(draft), 1);
                 div.remove();
                 if (draftList.firstChild === null) {
-                    document.getElementById('draft-popover')?.hidePopover();
+                    closePopover(draftButton);
                 }
                 try {
                     await writeStoredDrafts(drafts);
@@ -488,11 +521,14 @@ async function findDrafts() {
             draftList.appendChild(div);
         }
         if (drafts.length > 0) {
-            document.getElementById('draft-popover')?.showPopover();
+            document.getElementById('draft-recovery').style.display = 'block';
         }
 
         if (!drafts.includes(currentDraft)) {
             drafts.push(currentDraft);
+        }
+        if (typeof currentDraft.persistedToDisk !== 'boolean') {
+            currentDraft.persistedToDisk = false;
         }
         latestDraftWrite = writeStoredDrafts(drafts)
             .then(() => { draftStorageErrorReported = false; })
@@ -534,6 +570,8 @@ function documentChanged() {
 function updateCurrentDraft() {
     currentDraft.timestamp = Date.now();
     currentDraft.data = getJSONtoSave();
+    currentDraft.persistedToDisk = false;
+    currentDraft.fileName = syncFileHandle ? syncFileHandle.name : null;
     const writePromise = writeStoredDrafts(drafts)
         .then(() => { draftStorageErrorReported = false; })
         .catch(reportDraftStorageError);
@@ -542,10 +580,21 @@ function updateCurrentDraft() {
     return latestDraftWrite;
 }
 
-async function beginProjectDraft(projectData) {
+function setCurrentDraftPersistedToDisk(persistedToDisk) {
+    currentDraft.persistedToDisk = Boolean(persistedToDisk && syncFileHandle);
+    currentDraft.fileName = syncFileHandle ? syncFileHandle.name : null;
+    latestDraftWrite = writeStoredDrafts(drafts)
+        .then(() => { draftStorageErrorReported = false; })
+        .catch(reportDraftStorageError);
+    return latestDraftWrite;
+}
+
+async function beginProjectDraft(projectData, persistedToDisk = false, fileName = null) {
     currentDraft = {
         timestamp: Date.now(),
-        data: projectData
+        data: projectData,
+        persistedToDisk: Boolean(persistedToDisk),
+        fileName: persistedToDisk ? fileName : null
     };
     drafts.push(currentDraft);
     latestDraftWrite = writeStoredDrafts(drafts)
@@ -600,7 +649,7 @@ function load() {
     loadWithFileInput();
 }
 
-async function openProject() {
+async function openProject(button) {
     if (hasUnsavedChanges() && !window.confirm("Wczytanie pliku spowoduje utratę niezapisanych zmian. Kontynuować?")) {
         return;
     }
@@ -610,7 +659,9 @@ async function openProject() {
         return;
     }
 
-    await openProjectWithFileSystemAccess();
+    if (await openProjectWithFileSystemAccess()) {
+        closePopover(button);
+    }
 }
 
 async function newProjectFile(button) {
@@ -642,10 +693,10 @@ async function newProjectFile(button) {
         await disconnectSyncFile();
         await changeProject(project);
         const undoPositionAfterLoad = undoStack.length;
-        await beginProjectDraft(getJSONtoSave());
+        await beginProjectDraft(getJSONtoSave(), true, handle.name);
         setSyncFileHandle(handle);
         if (undoStack.length > undoPositionAfterLoad) {
-            syncProjectToFile(getJSONtoSave());
+            updateCurrentDraft();
         }
         savedOn = undoStack.length;
 
@@ -664,6 +715,7 @@ async function newProjectFile(button) {
 }
 
 async function openProjectWithFileSystemAccess() {
+    let fileSelected = false;
     try {
         const [handle] = await window.showOpenFilePicker({
             types: [{
@@ -671,6 +723,9 @@ async function openProjectWithFileSystemAccess() {
                 accept: { 'application/json': ['.json'] }
             }]
         });
+        if (!handle) return false;
+        fileSelected = true;
+
         const canWrite = typeof handle.requestPermission === 'function'
             && typeof handle.createWritable === 'function';
         const permissionResult = canWrite
@@ -692,12 +747,13 @@ async function openProjectWithFileSystemAccess() {
                 console.warn('Could not get write permission for the selected file.', result.error);
             }
             window.alert('Plik został otwarty, ale automatyczny zapis nie jest dostępny bez zgody na zapis. Możesz użyć „Zapisz w pliku”.');
-            return;
+            return true;
         }
 
         setSyncFileHandle(handle);
+        await setCurrentDraftPersistedToDisk(true);
         if (undoStack.length > undoPositionAfterLoad) {
-            syncProjectToFile(getJSONtoSave());
+            updateCurrentDraft();
         }
         try {
             await storeSyncFileHandle(handle);
@@ -706,10 +762,12 @@ async function openProjectWithFileSystemAccess() {
             console.error('Could not remember the selected file for future sessions.', error);
             window.alert('Plik będzie synchronizowany do czasu zamknięcia strony, ale nie udało się zapamiętać go na przyszłość.');
         }
+        return true;
     } catch (error) {
-        if (error.name === 'AbortError') return;
+        if (error.name === 'AbortError') return false;
         console.error('Could not open the selected project file.', error);
         window.alert('Nie udało się otworzyć pliku. Sprawdź, czy zawiera poprawny projekt JSON.');
+        return fileSelected;
     }
 }
 
