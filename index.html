@@ -240,9 +240,10 @@
         <p>Wybierz sposób pracy:</p>
         <button id="new-project-file-button" disabled onclick="newProjectFile(this); ">Nowy projekt</button>
         <button id="open-project-button" disabled onclick="openProject(this);">Otwórz projekt</button>
-        <button onclick="closeProject(this);">Zamknij projekt</button>
-        <hr>
+        <button onclick="closeProject(this);">Nowy pusty projekt</button>
+        <button onclick="closePopover(this);">Wróć</button>
         <div id="draft-recovery" style="font-size: smaller;">
+            <hr>
             <p>Znaleziono wersję roboczą. Wybierz aby kontynuować pracę:</p>
             <p style="font-weight: bold;">Uwaga: poniższe projekty mogą zostać usunięte w każdej chwili. Zapisz
                 je aby nie stracić swojej pracy.</p>
