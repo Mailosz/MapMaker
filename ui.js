@@ -156,6 +156,9 @@ function createListElement(territory) {
         documentChanged();
     });
     
+    listElement.addEventListener('edit', () => {
+        openTerritoryProperties(territory);
+    });
 
     listElement.addEventListener('card', () => {
         openCardForTerritory(territory);
@@ -437,4 +440,11 @@ function createLayerOptions(container, hiddenLayers = null, onChange = null) {
 const layerOptionsContainer = document.getElementById("layer-options");
 if (layerOptionsContainer) {
     createLayerOptions(layerOptionsContainer);
+}
+
+function openTerritoryProperties(territory) {
+    let dialog = document.getElementById("territory-properties-popup");
+    if (dialog) {
+        dialog.showPopover();
+    }
 }

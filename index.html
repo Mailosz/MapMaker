@@ -33,7 +33,7 @@
         }
 
         #territory-list {
-            max-height: 50vh;
+            max-height: calc(80vh - 100px);
             overflow-y: auto;
             margin: 4px 0;
             max-width: 300px;
@@ -106,8 +106,12 @@
             font-size: large;
         }
 
-        #save-popover, #search-popover, #view-popover {
+        #search-popover, #view-popover {
             position-area: top;
+        }
+
+        #save-popover {
+            position-area: bottom;
         }
 
         .menu:popover-open {
@@ -193,48 +197,69 @@
             gap: 4px;
         }
 
-        #save-indicator {
-            display: inline-block;
-            width: 16px;
-            height: 16px;
-            padding: 0;
-            border-radius: 50%;
-            background-color: gray;
+        #territory-properties-popup {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            max-width: 80%;
+            max-height: 80%;
+        }
 
-            &.saved {
-                background-color: limegreen;
-            }
-            &.unsaved {
-                background-color: orange;
-            }
-            &.error {
-                background-color: red;
-            }
-            &.saving {
-                background-color: cornflowerblue;
+        #save-indicator {
+            padding: 5px;
+            .indicator {
+                display: inline-block;
+                width: 16px;
+                height: 16px;
+                padding: 0;
+                border-radius: 50%;
+                background-color: gray;
+
+                &.saved {
+                    background-color: limegreen;
+                }
+                &.unsaved {
+                    background-color: orange;
+                }
+                &.error {
+                    background-color: red;
+                }
+                &.saving {
+                    background-color: cornflowerblue;
+                }
             }
         }
 
+        #document-overlay {
+             position: fixed; top: 10px; left: 10px;
+             display: flex; flex-direction: row; gap: 4px; align-items: center;
+        }
     </style>
 </head>
 <body class="edit-mode" onload="onloadInit()">
     <div id="map-container"></div>
-    <div class="overlay" style="position: fixed; top: 10px; left: 10px;">
+    <dialog class="overlay" popover="auto" id="territory-properties-popup">
+        <span style="text-align: center;">Dane terenu</span>
+        <form id="territory-form" style="padding: 8px;">
+            <p><label>Nazwa: <input id="number-input" type="number" onchange="changeNumber(this.value)"></label></p>
+            <p><label>Opis: <textarea id="name-input" type="text" onchange="changeName(this.value)"></textarea></label></p>
+            <p><label>Wypełnienie: <input id="fill-input" type="color" onchange="changeFillColor(this.value)"></label></p>
+            <p><label>Obramowanie: <input id="stroke-input" type="color" onchange="changeStrokeColor(this.value)"></label></p>
+            <p><label>Grubość kreski: <input id="thickness-input" type="range" min="1" step="0.1" max="10"
+                        onchange="changeStrokeWidth(this.value)"></label></p>
+            <p><label>Przezroczystość: <input id="opacity-input" type="range" min="0" step="0.01" max="1"
+                        onchange="changeOpacity(this.value)"></label></p>
+        </form>
+    </dialog>
+    <div class="overlay" id="document-overlay">
         <label><input type="checkbox" id="edit-mode-toggle" onchange="toggleEditMode(this.checked)" checked> Tryb edycji</label>
         <button id="undo-button" onclick="performUndo()" title="Cofnij">↩</button>
         <button id="redo-button" onclick="performRedo()" title="Ponów">↪</button>
-        <button id="save-indicator" type="button" onclick="saveProjectFileNow()" title="Zapisz zmiany w pliku projektu"></button>
-        <details>
-            <summary>Dane terenu:</summary>
-            <form id="territory-form" style="padding: 8px;">
-                <p><label>Nazwa: <input id="number-input" type="number" onchange="changeNumber(this.value)"></label></p>
-                <p><label>Opis: <textarea id="name-input" type="text" onchange="changeName(this.value)"></textarea></label></p>
-                <p><label>Wypełnienie: <input id="fill-input" type="color" onchange="changeFillColor(this.value)"></label></p>
-                <p><label>Obramowanie: <input id="stroke-input" type="color" onchange="changeStrokeColor(this.value)"></label></p>
-                <p><label>Grubość kreski: <input id="thickness-input" type="range" min="1" step="0.1" max="10" onchange="changeStrokeWidth(this.value)"></label></p>
-                <p><label>Przezroczystość: <input id="opacity-input" type="range" min="0" step="0.01" max="1" onchange="changeOpacity(this.value)"></label></p>
-            </form>
-        </details>
+        <button id="save-indicator" type="button" onclick="saveProjectFileNow()" title="Zapisz zmiany w pliku projektu">
+            <div class="indicator"></div>
+        </button>
+        <button popovertarget="save-popover" popovertargetaction="toggle">⋯</button>
     </div>
     <dialog class="overlay" id="project-popup">
         <p>Wybierz sposób pracy:</p>
@@ -274,7 +299,6 @@
                     <div popover="manual" id="search-popover" class="overlay" style="padding: 8px;" ontoggle="searchPopoverToggle(event)">
                         <input id="search-input" type="text" placeholder="Szukaj..." autofocus oninput="searchTerritoryList(this.value)" style="flex: 1; width: auto;">
                     </div>
-                    <button popovertarget="save-popover" popovertargetaction="toggle">⋯</button>
                 </div>
             </summary>
             <div id="territory-list">

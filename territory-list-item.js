@@ -70,6 +70,13 @@ class TerritoryListItem extends OxCustomElementBase {
         this.label.textContent = this.customAttributes.label();
         this.shadowRoot.appendChild(this.label);
 
+        this.editButton = document.createElement('button');
+        this.editButton.textContent = 'Edytuj dane';
+        this.editButton.onclick = (event) => {
+            event.stopPropagation();
+            this.dispatchEvent(new CustomEvent('edit', { detail: {} }));
+        };
+
         this.cardButton = document.createElement('button');
         this.cardButton.textContent = 'Edytuj kartę';
         this.cardButton.onclick = (event) => {
@@ -101,6 +108,7 @@ class TerritoryListItem extends OxCustomElementBase {
         this.moreMenu = document.createElement('div');
         this.moreMenu.popover = "auto";
         this.moreMenu.ondblclick = (event) => { event.stopPropagation(); };
+        this.moreMenu.appendChild(this.editButton);
         this.moreMenu.appendChild(this.cardButton);
         this.moreMenu.appendChild(document.createElement('hr'));
         this.moreMenu.appendChild(this.addPolygonButton);
