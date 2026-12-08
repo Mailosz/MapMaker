@@ -279,12 +279,29 @@ function openCardForTerritory(territory) {
     card.setAttribute('hidden-layers', JSON.stringify(territory.hiddenLayers || []));
 
     const hiddenLayers = [...(territory.hiddenLayers || [])];
+    let saveButton = null;
+    const showSaveButton = () => {
+        if (saveButton) return;
+
+        saveButton = document.createElement('button');
+        saveButton.classList.add('save-button');
+        saveButton.textContent = '✓';
+        saveButton.onclick = () => {
+            commitChangeset([{
+                id: territory.id,
+                data: {
+                    hiddenLayers: [...hiddenLayers],
+                    view: card.getView()
+                }
+            }]);
+            dialog.close();
+        };
+        buttonsContainer.appendChild(saveButton);
+    };
+
     createLayerOptions(optionsPopover, hiddenLayers, (nextHiddenLayers) => {
-        commitChangeset([{
-            id: territory.id,
-            data: { hiddenLayers: nextHiddenLayers }
-        }]);
         card.setAttribute('hidden-layers', JSON.stringify(nextHiddenLayers));
+        showSaveButton();
     });
 
     card.setAttribute('center', JSON.stringify(getTeritoryCenter(territory)));
@@ -294,22 +311,7 @@ function openCardForTerritory(territory) {
     dialog.appendChild(card);
     card.setAttribute('card-src', 'card.html');
 
-    card.addEventListener('view-change', () => {
-        let saveButton = document.createElement('button');
-        saveButton.classList.add('save-button');
-        saveButton.textContent = '✓';
-        saveButton.onclick = () => {
-            commitChangeset([{
-                id: editedTerritory.id,
-                data: {
-                    view: card.getView()
-                }
-            }]);
-            dialog.close();
-        };
-        buttonsContainer.appendChild(saveButton);
-
-    }, { once: true });
+    card.addEventListener('view-change', showSaveButton);
 
 }
 

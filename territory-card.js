@@ -84,8 +84,8 @@ class TerritoryCard extends OxCustomElementBase {
     connectedCallback() {
     }
 
-    applyHiddenLayers() {
-        if (!this.mapElement?.loaded()) return;
+    applyHiddenLayers(mapLoaded = false) {
+        if (!this.mapElement || (!mapLoaded && !this.mapElement.loaded())) return;
 
         for (const layerName of this.hiddenLayers) {
             if (this.mapElement.getLayer(layerName)) {
@@ -136,7 +136,7 @@ class TerritoryCard extends OxCustomElementBase {
             if (this.geojson) {
                 this.mapElement.getSource("territories-source").setData(this.geojson);
             }
-            this.applyHiddenLayers();
+            this.applyHiddenLayers(true);
             this.dispatchEvent(new CustomEvent('loaded', { }));
         });
 
