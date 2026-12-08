@@ -2525,7 +2525,7 @@
           "to-string",
           [
             "get",
-            "markerNumber"
+            "markerLabel"
           ]
         ],
         "text-size": 12,

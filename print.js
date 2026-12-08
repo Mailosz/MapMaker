@@ -134,7 +134,7 @@ async function renderTerritoryToImage(renderMap, territory) {
                     coordinates: marker.coords
                 },
                 properties: {
-                    markerNumber: index + 1
+                    markerLabel: markerLabelForIndex(index)
                 }
             }))
         ]
