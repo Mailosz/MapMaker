@@ -16,6 +16,9 @@ body {
     display: flex;
     justify-content: center;
     align-items: center;
+}
+
+.page:not(:last-child) {
     break-after: page;
 }
 
@@ -27,7 +30,7 @@ body {
     gap: 1px;
 }
 
-.grid:empty::before {
+body:empty::before {
     content: "Nothing to draw";
 }
 

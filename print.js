@@ -28,8 +28,8 @@ function print() {
 
     printIframe.onload = () => { 
 
-        drawPrintingPages(printIframe).then(() => {
-            printButton.disabled = false;
+        drawPrintingPages(printIframe).then((hasCards) => {
+            printButton.disabled = !hasCards;
         });
 
     }
@@ -49,22 +49,32 @@ async function drawPrintingPages(printIframe,) {
     link.href = "./print.css";
     printIframe.contentDocument.head.appendChild(link);
 
-    let page = printIframe.contentDocument.createElement('div');
-    page.classList.add('page');
-    printIframe.contentDocument.body.appendChild(page);
-
-    let grid = printIframe.contentDocument.createElement('div');
-    grid.classList.add('grid');
-    page.appendChild(grid);
-
     let renderer = await createRenderer();
 
-
+    let page;
+    let grid;
     let count = 0;
+    let hasCards = false;
+
+    const createPage = () => {
+        page = printIframe.contentDocument.createElement('div');
+        page.classList.add('page');
+        printIframe.contentDocument.body.appendChild(page);
+
+        grid = printIframe.contentDocument.createElement('div');
+        grid.classList.add('grid');
+        page.appendChild(grid);
+    };
+
     for (let territory of territories.filter(t => t.visible)) {
         if (!printIframe.contentDocument) {
             break;
         }
+
+        if (count === 0) {
+            createPage();
+        }
+
         let card = printIframe.contentDocument.createElement('territory-card');
         card.setAttribute('territory-id', territory.id);
         card.setAttribute('territory-name', territory.number);
@@ -75,19 +85,12 @@ async function drawPrintingPages(printIframe,) {
         grid.appendChild(card);
         card.setAttribute('card-src', 'card.html');
 
-        if (++count >= 4) {
-            count = 0;
-            page = printIframe.contentDocument.createElement('div');
-            page.classList.add('page');
-            printIframe.contentDocument.body.appendChild(page);
-
-            grid = printIframe.contentDocument.createElement('div');
-            grid.classList.add('grid');
-            page.appendChild(grid);
-        }
+        hasCards = true;
+        count = (count + 1) % 4;
     }
+
     renderer.remove();
-    return;
+    return hasCards;
 }
 
 
